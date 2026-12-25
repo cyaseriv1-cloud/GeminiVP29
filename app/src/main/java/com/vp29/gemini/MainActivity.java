@@ -5,8 +5,6 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
@@ -23,7 +21,6 @@ import android.widget.Toast;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -40,7 +37,6 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private Uri cameraImageUri;
-    private File cameraImageFile;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -135,17 +131,16 @@ public class MainActivity extends Activity {
             return null;
         }
         try {
-            cameraImageFile = createTempImageFile();
+            File photoFile = createTempImageFile();
             cameraImageUri = FileProvider.getUriForFile(
                     this,
                     getPackageName() + ".fileprovider",
-                    cameraImageFile
+                    photoFile
             );
             takePictureIntent.putExtra(MediaStore.EXTRA_OUTPUT, cameraImageUri);
             takePictureIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             return takePictureIntent;
         } catch (IOException e) {
-            cameraImageFile = null;
             cameraImageUri = null;
             return null;
         }
@@ -158,33 +153,6 @@ public class MainActivity extends Activity {
             if (file.getName().startsWith("VP29_") && file.getName().endsWith(".jpg")) {
                 file.delete();
             }
-        }
-    }
-
-    private void compressCameraPhoto(File photoFile) {
-        if (photoFile == null || !photoFile.exists()) return;
-        try {
-            BitmapFactory.Options bounds = new BitmapFactory.Options();
-            bounds.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(photoFile.getAbsolutePath(), bounds);
-
-            int maxDim = 1280;
-            int sampleSize = 1;
-            while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
-                sampleSize *= 2;
-            }
-
-            BitmapFactory.Options opts = new BitmapFactory.Options();
-            opts.inSampleSize = sampleSize;
-            Bitmap bitmap = BitmapFactory.decodeFile(photoFile.getAbsolutePath(), opts);
-            if (bitmap == null) return;
-
-            try (FileOutputStream out = new FileOutputStream(photoFile)) {
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out);
-            }
-            bitmap.recycle();
-        } catch (Exception ignored) {
-            // Si falla la compresión, se envía la foto original
         }
     }
 
@@ -216,7 +184,6 @@ public class MainActivity extends Activity {
                 if (data != null && data.getData() != null) {
                     results = new Uri[]{data.getData()};
                 } else if (cameraImageUri != null) {
-                    compressCameraPhoto(cameraImageFile);
                     results = new Uri[]{cameraImageUri};
                 }
             }
