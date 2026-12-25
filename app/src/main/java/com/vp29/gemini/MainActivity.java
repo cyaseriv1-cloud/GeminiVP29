@@ -5,9 +5,12 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.view.View;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
@@ -20,6 +23,7 @@ import android.widget.Toast;
 import androidx.core.content.FileProvider;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -36,15 +40,20 @@ public class MainActivity extends Activity {
     private WebView webView;
     private ValueCallback<Uri[]> filePathCallback;
     private Uri cameraImageUri;
+    private File cameraImageFile;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        cleanOldTempPhotos();
         requestNeededPermissions();
 
         webView = new WebView(this);
+        // Aceleración por hardware para reducir lag al escribir y hacer scroll
+        webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
+        webView.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         setContentView(webView);
 
         WebSettings settings = webView.getSettings();
@@ -52,6 +61,7 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
+        settings.setGeolocationEnabled(false);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
@@ -59,6 +69,8 @@ public class MainActivity extends Activity {
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
+        settings.setOffscreenPreRaster(false);
+        settings.setRenderPriority(WebSettings.RenderPriority.HIGH);
 
         // Mantener sesión iniciada (Gemini Pro)
         CookieManager cookieManager = CookieManager.getInstance();
@@ -123,18 +135,56 @@ public class MainActivity extends Activity {
             return null;
         }
         try {
-            File photoFile = createTempImageFile();
+            cameraImageFile = createTempImageFile();
             cameraImageUri = FileProvider.getUriForFile(
                     this,
                     getPackageName() + ".fileprovider",
-                    photoFile
+                    cameraImageFile
             );
             takePictureIntent.putExtra(MediaStore.EXTRA_OUTPUT, cameraImageUri);
             takePictureIntent.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION | Intent.FLAG_GRANT_READ_URI_PERMISSION);
             return takePictureIntent;
         } catch (IOException e) {
+            cameraImageFile = null;
             cameraImageUri = null;
             return null;
+        }
+    }
+
+    private void cleanOldTempPhotos() {
+        File[] files = getCacheDir().listFiles();
+        if (files == null) return;
+        for (File file : files) {
+            if (file.getName().startsWith("VP29_") && file.getName().endsWith(".jpg")) {
+                file.delete();
+            }
+        }
+    }
+
+    private void compressCameraPhoto(File photoFile) {
+        if (photoFile == null || !photoFile.exists()) return;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(photoFile.getAbsolutePath(), bounds);
+
+            int maxDim = 1280;
+            int sampleSize = 1;
+            while (bounds.outWidth / sampleSize > maxDim || bounds.outHeight / sampleSize > maxDim) {
+                sampleSize *= 2;
+            }
+
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sampleSize;
+            Bitmap bitmap = BitmapFactory.decodeFile(photoFile.getAbsolutePath(), opts);
+            if (bitmap == null) return;
+
+            try (FileOutputStream out = new FileOutputStream(photoFile)) {
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 80, out);
+            }
+            bitmap.recycle();
+        } catch (Exception ignored) {
+            // Si falla la compresión, se envía la foto original
         }
     }
 
@@ -166,12 +216,19 @@ public class MainActivity extends Activity {
                 if (data != null && data.getData() != null) {
                     results = new Uri[]{data.getData()};
                 } else if (cameraImageUri != null) {
+                    compressCameraPhoto(cameraImageFile);
                     results = new Uri[]{cameraImageUri};
                 }
             }
             filePathCallback.onReceiveValue(results);
             filePathCallback = null;
         }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
     }
 
     @Override
