@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(true);
         settings.setGeolocationEnabled(false);
-        settings.setDatabaseEnabled(false);
+        settings.setDatabaseEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
@@ -129,8 +129,11 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (url != null && url.contains("gemini.google.com")) {
-                    view.evaluateJavascript(LITE_CSS_JS, null);
+                if (url != null) {
+                    String host = Uri.parse(url).getHost();
+                    if ("gemini.google.com".equalsIgnoreCase(host)) {
+                        view.evaluateJavascript(LITE_CSS_JS, null);
+                    }
                 }
             }
         });
