@@ -1,18 +1,20 @@
-# Gemini VP29 — Nativo Ultra-Ligero (Tema Oscuro)
+# Gemini VP29 (WebView Ultra-Ligero + Tema Oscuro)
 
-Aplicación **100% nativa de Android** (sin `WebView` ni navegador) diseñada específicamente para el smartwatch **WATCH VP29** (Android 8.0+, `minSdk 26`).
+Aplicación Android ultraligera (*WebView wrapper*) diseñada específicamente para usar tu cuenta **Google AI Plus / Pro** (`gemini.google.com`) en el smartwatch **WATCH VP29** (Android 8.0+, `minSdk 26`).
 
 ## Características
-- **Cero lag y consumo mínimo:** interfaz nativa pura (sin Angular ni `WebView`). Abre en menos de 1 segundo y escribe al instante.
-- **Tema oscuro por defecto (`#000000`):** negro puro para ahorrar batería y evitar deslumbramientos.
-- **Adaptada a las esquinas redondeadas del VP29:** márgenes seguros para que ningún botón se recorte.
-- **Cámara giratoria y galería en calidad 100% original:** envía fotos sin compresión para resolver ejercicios complicados.
-- **Modelos seleccionables:** `gemini-2.5-flash` (rápido, por defecto) y `gemini-2.5-pro` (ejercicios complejos).
-- **Historial de conversación** (mantiene contexto de texto para preguntas de seguimiento).
-- **Compilación automática en la nube** con GitHub Actions.
+- **Cuenta web completa (Plus / Pro):** usa tu suscripción e historial real sin depender de API keys.
+- **Tema oscuro siempre activado:** fondo `#000000`, barras negras y `color-scheme: dark` por defecto en `gemini.google.com` (no toca `accounts.google.com` para evitar bloqueos de login).
+- **Márgenes seguros para el WATCH VP29:** evita que las esquinas redondeadas recorten los botones.
+- **Optimizado para Android 8:**
+  - Bloqueo de analíticas, `play.google.com/log` y fuentes web pesadas (`fonts.googleapis.com`, `fonts.gstatic.com`).
+  - Sin animaciones, transiciones, sombras ni desenfoques en `gemini.google.com`.
+  - Limpieza automática de caché ante poca RAM (`onTrimMemory`) y de fotos temporales al iniciar.
+- **Cámara giratoria y galería en calidad 100% original** (sin compresión).
+- **Micrófono** integrado para dictar preguntas.
+- **Botón físico *Return*** configurado para retroceder dentro del chat.
 
-## Cómo usarla
-1. Consigue tu **API Key** en Google AI Studio: https://aistudio.google.com/apikey
-2. Instala el APK descargado desde **Actions → `Gemini-VP29-APK`**.
-3. Al abrirla, toca el botón **⚙**, pega tu API Key y elige el modelo (`gemini-2.5-flash` o `gemini-2.5-pro`).
-4. ¡Listo! Escribe o toca **📷** para tomar una foto con la cámara giratoria y enviarla.
+## Cómo descargar el APK
+Entra a la pestaña **Actions** en GitHub, abre la última compilación en verde ✅ y descarga **`Gemini-VP29-APK`**.
+
+> *Nota:* La variante 100% nativa con API key se conserva en el historial de Git (commit `0239ee4`).
