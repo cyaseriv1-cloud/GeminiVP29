@@ -127,7 +127,7 @@ public class MainActivity extends Activity {
                 Uri uri = request.getUrl();
                 if (uri != null) {
                     String host = uri.getHost();
-                    if (host != null && isBlockedHost(host)) {
+                    if (host != null && isBlockedHost(host, uri.getPath())) {
                         return new WebResourceResponse(
                                 "text/plain",
                                 "utf-8",
@@ -195,8 +195,11 @@ public class MainActivity extends Activity {
         }
     }
 
-    private boolean isBlockedHost(String host) {
+    private boolean isBlockedHost(String host, String path) {
         String lower = host.toLowerCase(Locale.US);
+        if (lower.equals("play.google.com") && path != null && path.startsWith("/log")) {
+            return true;
+        }
         for (String blocked : BLOCKED_HOSTS) {
             if (lower.equals(blocked) || lower.endsWith("." + blocked)) {
                 return true;
