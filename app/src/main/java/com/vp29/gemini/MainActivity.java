@@ -3,7 +3,6 @@ package com.vp29.gemini;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.content.ComponentCallbacks2;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -19,7 +18,6 @@ import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -28,7 +26,6 @@ import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
 
-import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -39,39 +36,18 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
-    private static final String GEMINI_URL = "https://gemini.google.com";
+    private static final String GEMINI_URL = "https://gemini.google.com/app";
     private static final int REQUEST_FILE_CHOOSER = 1001;
     private static final int REQUEST_PERMISSIONS = 1002;
 
-    // Bloquea analíticas, telemetría y fuentes web pesadas (sin afectar login ni chat)
-    private static final String[] BLOCKED_HOSTS = {
-            "google-analytics.com",
-            "googletagmanager.com",
-            "doubleclick.net",
-            "googlesyndication.com",
-            "googleadservices.com",
-            "fonts.googleapis.com",
-            "fonts.gstatic.com"
-    };
-
-    // Solo se inyecta en el host exacto gemini.google.com (NUNCA en accounts.google.com)
-    // Desactiva animaciones, sombras, desenfoques y activa tema oscuro por defecto
-    private static final String LITE_DARK_JS =
+    // Tema oscuro seguro: solo se aplica en gemini.google.com (no toca login ni iconos/fuentes)
+    private static final String DARK_THEME_JS =
             "(function(){"
-            + "if(document.getElementById('vp29-lite-style'))return;"
             + "try{localStorage.setItem('theme','dark');}catch(e){}"
+            + "if(document.getElementById('vp29-dark-style'))return;"
             + "var s=document.createElement('style');"
-            + "s.id='vp29-lite-style';"
-            + "s.textContent=':root{color-scheme:dark!important;}"
-            + "*,*::before,*::after{"
-            + "animation:none!important;"
-            + "animation-duration:0s!important;"
-            + "transition:none!important;"
-            + "transition-duration:0s!important;"
-            + "backdrop-filter:none!important;"
-            + "-webkit-backdrop-filter:none!important;"
-            + "box-shadow:none!important;"
-            + "scroll-behavior:auto!important;}';"
+            + "s.id='vp29-dark-style';"
+            + "s.textContent=':root{color-scheme:dark!important;}';"
             + "(document.head||document.documentElement).appendChild(s);"
             + "})();";
 
@@ -97,21 +73,19 @@ public class MainActivity extends Activity {
         // Contenedor negro con margen seguro para las esquinas redondeadas del WATCH VP29
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
-        int padH = dp(8);
-        int padV = dp(8);
-        root.setPadding(padH, padV, padH, padV);
+        int pad = dp(8);
+        root.setPadding(pad, pad, pad, pad);
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.BLACK);
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        webView.setVerticalScrollBarEnabled(false);
-        webView.setHorizontalScrollBarEnabled(false);
         root.addView(webView, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
         setContentView(root);
 
+        // Configuración fiel a la primera versión (la más estable y fluida en el VP29)
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -121,8 +95,8 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
-        settings.setSupportZoom(false);
-        settings.setBuiltInZoomControls(false);
+        settings.setSupportZoom(true);
+        settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
 
@@ -138,28 +112,12 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                Uri uri = request.getUrl();
-                if (uri != null) {
-                    String host = uri.getHost();
-                    if (host != null && isBlockedHost(host, uri.getPath())) {
-                        return new WebResourceResponse(
-                                "text/plain",
-                                "utf-8",
-                                new ByteArrayInputStream(new byte[0])
-                        );
-                    }
-                }
-                return super.shouldInterceptRequest(view, request);
-            }
-
-            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (url != null) {
                     String host = Uri.parse(url).getHost();
                     if ("gemini.google.com".equalsIgnoreCase(host)) {
-                        view.evaluateJavascript(LITE_DARK_JS, null);
+                        view.evaluateJavascript(DARK_THEME_JS, null);
                     }
                 }
             }
@@ -208,19 +166,6 @@ public class MainActivity extends Activity {
         } else {
             webView.restoreState(savedInstanceState);
         }
-    }
-
-    private boolean isBlockedHost(String host, String path) {
-        String lower = host.toLowerCase(Locale.US);
-        if (lower.equals("play.google.com") && path != null && path.startsWith("/log")) {
-            return true;
-        }
-        for (String blocked : BLOCKED_HOSTS) {
-            if (lower.equals(blocked) || lower.endsWith("." + blocked)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private Intent createCameraIntent() {
@@ -300,14 +245,6 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         CookieManager.getInstance().flush();
-    }
-
-    @Override
-    public void onTrimMemory(int level) {
-        super.onTrimMemory(level);
-        if (webView != null && level >= ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-            webView.clearCache(false);
-        }
     }
 
     @Override
