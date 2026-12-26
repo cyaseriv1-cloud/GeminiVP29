@@ -18,6 +18,7 @@ import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -26,6 +27,7 @@ import android.widget.Toast;
 
 import androidx.core.content.FileProvider;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -39,6 +41,15 @@ public class MainActivity extends Activity {
     private static final String GEMINI_URL = "https://gemini.google.com/app";
     private static final int REQUEST_FILE_CHOOSER = 1001;
     private static final int REQUEST_PERMISSIONS = 1002;
+
+    // Bloquea SOLO analíticas y publicidad (NO toca fuentes de iconos ni login)
+    private static final String[] BLOCKED_HOSTS = {
+            "google-analytics.com",
+            "googletagmanager.com",
+            "doubleclick.net",
+            "googlesyndication.com",
+            "googleadservices.com"
+    };
 
     // Tema oscuro seguro: solo se aplica en gemini.google.com (no toca login ni iconos/fuentes)
     private static final String DARK_THEME_JS =
@@ -112,6 +123,22 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (uri != null) {
+                    String host = uri.getHost();
+                    if (host != null && isBlockedHost(host)) {
+                        return new WebResourceResponse(
+                                "text/plain",
+                                "utf-8",
+                                new ByteArrayInputStream(new byte[0])
+                        );
+                    }
+                }
+                return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 if (url != null) {
@@ -166,6 +193,16 @@ public class MainActivity extends Activity {
         } else {
             webView.restoreState(savedInstanceState);
         }
+    }
+
+    private boolean isBlockedHost(String host) {
+        String lower = host.toLowerCase(Locale.US);
+        for (String blocked : BLOCKED_HOSTS) {
+            if (lower.equals(blocked) || lower.endsWith("." + blocked)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private Intent createCameraIntent() {
